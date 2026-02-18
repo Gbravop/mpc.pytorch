@@ -86,16 +86,16 @@ def LQRStep(n_state,
                     kt = -(1./Qt_uu.squeeze(2))*qt_u
                 else:
                     if u_zero_I is None:
-                        # Qt_uu_inv = [
-                        #     torch.pinverse(Qt_uu[i]) for i in range(Qt_uu.shape[0])
-                        # ]
-                        # Qt_uu_inv = torch.stack(Qt_uu_inv)
-                        # Kt = -Qt_uu_inv.bmm(Qt_ux)
-                        # kt = util.bmv(-Qt_uu_inv, qt_u)
+                        Qt_uu_inv = [
+                            torch.pinverse(Qt_uu[i]) for i in range(Qt_uu.shape[0])
+                        ]
+                        Qt_uu_inv = torch.stack(Qt_uu_inv)
+                        Kt = -Qt_uu_inv.bmm(Qt_ux)
+                        kt = util.bmv(-Qt_uu_inv, qt_u)
 
-                        Qt_uu_LU, Qt_uu_pivots = torch.linalg.lu_factor(Qt_uu)
-                        Kt = -torch.linalg.lu_solve(Qt_uu_LU, Qt_uu_pivots, Qt_ux)
-                        kt = -torch.linalg.lu_solve(Qt_uu_LU, Qt_uu_pivots, qt_u.unsqueeze(2)).squeeze(2)
+                        # Qt_uu_LU, Qt_uu_pivots = torch.linalg.lu_factor(Qt_uu)
+                        # Kt = -torch.linalg.lu_solve(Qt_uu_LU, Qt_uu_pivots, Qt_ux)
+                        # kt = -torch.linalg.lu_solve(Qt_uu_LU, Qt_uu_pivots, qt_u.unsqueeze(2)).squeeze(2)
                     else:
                         # Solve with zero constraints on the active controls.
                         I = u_zero_I[t].float()
@@ -122,9 +122,9 @@ def LQRStep(n_state,
                             Kt = -(1./Qt_uu_)*Qt_ux_
                             kt = -(1./Qt_uu.squeeze(2))*qt_u_
                         else:
-                            Qt_uu_LU_ = Qt_uu_.lu()
-                            Kt = -Qt_ux_.lu_solve(*Qt_uu_LU_)
-                            kt = -qt_u_.unsqueeze(2).lu_solve(*Qt_uu_LU_).squeeze(2)
+                            LU_uu, pivots_uu = torch.linalg.lu_factor(Qt_uu_)
+                            Kt = -torch.linalg.lu_solve(LU_uu, pivots_uu, Qt_ux_)
+                            kt = -torch.linalg.lu_solve(LU_uu, pivots_uu, qt_u_.unsqueeze(2)).squeeze(2)
             else:
                 assert delta_space
                 lb = get_bound('lower', t) - u[t]
@@ -145,7 +145,8 @@ def LQRStep(n_state,
                     # Bad naming, Qt_uu_free_LU isn't the LU in this case.
                     Kt = -((1./Qt_uu_free_LU)*Qt_ux_)
                 else:
-                    Kt = -Qt_ux_.lu_solve(*Qt_uu_free_LU)
+                    LU_free, pivots_free = Qt_uu_free_LU
+                    Kt = -torch.linalg.lu_solve(LU_free, pivots_free, Qt_ux_)
 
             Kt_T = Kt.transpose(1,2)
 

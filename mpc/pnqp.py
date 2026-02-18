@@ -15,8 +15,8 @@ def pnqp(H, q, lower, upper, x_init=None, n_iter=20):
         if n == 1:
             x_init = -(1./H.squeeze(2))*q
         else:
-            H_lu = H.lu()
-            x_init = -q.unsqueeze(2).lu_solve(*H_lu).squeeze(2) # Clamped in the x assignment.
+            LU, pivots = torch.linalg.lu_factor(H)
+            x_init = -torch.linalg.lu_solve(LU, pivots, q.unsqueeze(2)).squeeze(2) # Clamped in the x assignment.
     else:
         x_init = x_init.clone() # Don't over-write the original x_init.
 
@@ -50,13 +50,13 @@ def pnqp(H, q, lower, upper, x_init=None, n_iter=20):
         if n == 1:
             dx = -(1./H_.squeeze(2))*g_
         else:
-            H_lu_ = H_.lu()
-            dx = -g_.unsqueeze(2).lu_solve(*H_lu_).squeeze(2)
+            LU_, pivots_ = torch.linalg.lu_factor(H_)
+            dx = -torch.linalg.lu_solve(LU_, pivots_, g_.unsqueeze(2)).squeeze(2)
 
         J = torch.norm(dx, 2, 1) >= 1e-4
         m = J.sum().item() # Number of active examples in the batch.
         if m == 0:
-            return x, H_ if n == 1 else H_lu_, If, i
+            return x, H_ if n == 1 else (LU_, pivots_), If, i
 
         alpha = torch.ones(n_batch).type_as(x)
         decay = 0.1
@@ -79,4 +79,4 @@ def pnqp(H, q, lower, upper, x_init=None, n_iter=20):
 
     # TODO: Maybe change this to a warning.
     print("[WARNING] pnqp warning: Did not converge")
-    return x, H_ if n == 1 else H_lu_, If, i
+    return x, H_ if n == 1 else (LU_, pivots_), If, i
